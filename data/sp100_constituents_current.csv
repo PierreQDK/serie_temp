@@ -1,0 +1,102 @@
+symbol,company_name,sp100_sector_level_1,yahoo_symbol,universe,constituent_rank
+AAPL,Apple Inc.,Information Technology,AAPL,S&P 100,1
+ABBV,AbbVie,Health Care,ABBV,S&P 100,2
+ABT,Abbott Laboratories,Health Care,ABT,S&P 100,3
+ACN,Accenture,Information Technology,ACN,S&P 100,4
+ADBE,Adobe Inc.,Information Technology,ADBE,S&P 100,5
+AMAT,Applied Materials,Information Technology,AMAT,S&P 100,6
+AMD,Advanced Micro Devices,Information Technology,AMD,S&P 100,7
+AMGN,Amgen,Health Care,AMGN,S&P 100,8
+AMT,American Tower,Real Estate,AMT,S&P 100,9
+AMZN,Amazon,Consumer Discretionary,AMZN,S&P 100,10
+AVGO,Broadcom,Information Technology,AVGO,S&P 100,11
+AXP,American Express,Financials,AXP,S&P 100,12
+BA,Boeing,Industrials,BA,S&P 100,13
+BAC,Bank of America,Financials,BAC,S&P 100,14
+BK,BNY Mellon,Financials,BK,S&P 100,15
+BKNG,Booking Holdings,Consumer Discretionary,BKNG,S&P 100,16
+BLK,BlackRock,Financials,BLK,S&P 100,17
+BMY,Bristol Myers Squibb,Health Care,BMY,S&P 100,18
+BRK.B,Berkshire Hathaway (Class B),Financials,BRK-B,S&P 100,19
+C,Citigroup,Financials,C,S&P 100,20
+CAT,Caterpillar Inc.,Industrials,CAT,S&P 100,21
+CL,Colgate-Palmolive,Consumer Staples,CL,S&P 100,22
+CMCSA,Comcast,Communication Services,CMCSA,S&P 100,23
+COF,Capital One,Financials,COF,S&P 100,24
+COP,ConocoPhillips,Energy,COP,S&P 100,25
+COST,Costco,Consumer Staples,COST,S&P 100,26
+CRM,Salesforce,Information Technology,CRM,S&P 100,27
+CSCO,Cisco,Information Technology,CSCO,S&P 100,28
+CVS,CVS Health,Health Care,CVS,S&P 100,29
+CVX,Chevron Corporation,Energy,CVX,S&P 100,30
+DE,Deere & Company,Industrials,DE,S&P 100,31
+DHR,Danaher Corporation,Health Care,DHR,S&P 100,32
+DIS,Walt Disney Company (The),Communication Services,DIS,S&P 100,33
+DUK,Duke Energy,Utilities,DUK,S&P 100,34
+EMR,Emerson Electric,Industrials,EMR,S&P 100,35
+FDX,FedEx,Industrials,FDX,S&P 100,36
+GD,General Dynamics,Industrials,GD,S&P 100,37
+GE,GE Aerospace,Industrials,GE,S&P 100,38
+GEV,GE Vernova,Industrials,GEV,S&P 100,39
+GILD,Gilead Sciences,Health Care,GILD,S&P 100,40
+GM,General Motors,Consumer Discretionary,GM,S&P 100,41
+GOOG,Alphabet Inc. (Class C),Communication Services,GOOG,S&P 100,42
+GOOGL,Alphabet Inc. (Class A),Communication Services,GOOGL,S&P 100,43
+GS,Goldman Sachs,Financials,GS,S&P 100,44
+HD,Home Depot,Consumer Discretionary,HD,S&P 100,45
+HON,Honeywell,Industrials,HON,S&P 100,46
+IBM,IBM,Information Technology,IBM,S&P 100,47
+INTC,Intel,Information Technology,INTC,S&P 100,48
+INTU,Intuit,Information Technology,INTU,S&P 100,49
+ISRG,Intuitive Surgical,Health Care,ISRG,S&P 100,50
+JNJ,Johnson & Johnson,Health Care,JNJ,S&P 100,51
+JPM,JPMorgan Chase,Financials,JPM,S&P 100,52
+KO,Coca-Cola Company (The),Consumer Staples,KO,S&P 100,53
+LIN,Linde plc,Materials,LIN,S&P 100,54
+LLY,Eli Lilly and Company,Health Care,LLY,S&P 100,55
+LMT,Lockheed Martin,Industrials,LMT,S&P 100,56
+LOW,Lowe's,Consumer Discretionary,LOW,S&P 100,57
+LRCX,Lam Research,Information Technology,LRCX,S&P 100,58
+MA,Mastercard,Financials,MA,S&P 100,59
+MCD,McDonald's,Consumer Discretionary,MCD,S&P 100,60
+MDLZ,Mondelēz International,Consumer Staples,MDLZ,S&P 100,61
+MDT,Medtronic,Health Care,MDT,S&P 100,62
+META,Meta Platforms,Communication Services,META,S&P 100,63
+MMM,3M,Industrials,MMM,S&P 100,64
+MO,Altria,Consumer Staples,MO,S&P 100,65
+MRK,Merck & Co.,Health Care,MRK,S&P 100,66
+MS,Morgan Stanley,Financials,MS,S&P 100,67
+MSFT,Microsoft,Information Technology,MSFT,S&P 100,68
+MU,Micron Technology,Information Technology,MU,S&P 100,69
+NEE,NextEra Energy,Utilities,NEE,S&P 100,70
+NFLX,"Netflix, Inc.",Communication Services,NFLX,S&P 100,71
+NKE,"Nike, Inc.",Consumer Discretionary,NKE,S&P 100,72
+NOW,ServiceNow,Information Technology,NOW,S&P 100,73
+NVDA,Nvidia,Information Technology,NVDA,S&P 100,74
+ORCL,Oracle Corporation,Information Technology,ORCL,S&P 100,75
+PEP,PepsiCo,Consumer Staples,PEP,S&P 100,76
+PFE,Pfizer,Health Care,PFE,S&P 100,77
+PG,Procter & Gamble,Consumer Staples,PG,S&P 100,78
+PLTR,Palantir Technologies,Information Technology,PLTR,S&P 100,79
+PM,Philip Morris International,Consumer Staples,PM,S&P 100,80
+QCOM,Qualcomm,Information Technology,QCOM,S&P 100,81
+RTX,RTX Corporation,Industrials,RTX,S&P 100,82
+SBUX,Starbucks,Consumer Discretionary,SBUX,S&P 100,83
+SCHW,Charles Schwab Corporation,Financials,SCHW,S&P 100,84
+SO,Southern Company,Utilities,SO,S&P 100,85
+SPG,Simon Property Group,Real Estate,SPG,S&P 100,86
+T,AT&T,Communication Services,T,S&P 100,87
+TMO,Thermo Fisher Scientific,Health Care,TMO,S&P 100,88
+TMUS,T-Mobile US,Communication Services,TMUS,S&P 100,89
+TSLA,"Tesla, Inc.",Consumer Discretionary,TSLA,S&P 100,90
+TXN,Texas Instruments,Information Technology,TXN,S&P 100,91
+UBER,Uber,Industrials,UBER,S&P 100,92
+UNH,UnitedHealth Group,Health Care,UNH,S&P 100,93
+UNP,Union Pacific Corporation,Industrials,UNP,S&P 100,94
+UPS,United Parcel Service,Industrials,UPS,S&P 100,95
+USB,U.S. Bancorp,Financials,USB,S&P 100,96
+V,Visa Inc.,Financials,V,S&P 100,97
+VZ,Verizon,Communication Services,VZ,S&P 100,98
+WFC,Wells Fargo,Financials,WFC,S&P 100,99
+WMT,Walmart,Consumer Staples,WMT,S&P 100,100
+XOM,ExxonMobil,Energy,XOM,S&P 100,101
