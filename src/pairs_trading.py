@@ -43,6 +43,26 @@ def load_project_data(data_dir: str | Path = DEFAULT_DATA_DIR) -> dict[str, pd.D
     }
 
 
+def select_universe(
+    prices: pd.DataFrame,
+    mapping: pd.DataFrame,
+    coverage: pd.DataFrame,
+    mode: str = "full_history",
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Select the working universe for a backtest."""
+    normalized_mode = mode.lower()
+    if normalized_mode == "full_history":
+        symbols = coverage.loc[coverage["full_sample_available"], "symbol"].tolist()
+    elif normalized_mode == "current":
+        symbols = mapping["symbol"].tolist()
+    else:
+        raise ValueError("mode must be 'full_history' or 'current'.")
+
+    selected_prices = prices.loc[:, [symbol for symbol in symbols if symbol in prices.columns]].copy()
+    selected_mapping = mapping[mapping["symbol"].isin(selected_prices.columns)].copy()
+    return selected_prices, selected_mapping
+
+
 def build_intrasector_pairs(
     mapping: pd.DataFrame,
     sector_column: str = "gics_level_2",
@@ -180,6 +200,31 @@ def scan_pairs_on_date(
     return output.sort_values(["gics_level_2", "pair_id"]).reset_index(drop=True)
 
 
+def precompute_signal_history(
+    prices: pd.DataFrame,
+    mapping: pd.DataFrame,
+    formation_window: int = 52,
+    adf_threshold: float = -2.0,
+    sector_column: str = "gics_level_2",
+) -> dict[pd.Timestamp, pd.DataFrame]:
+    """Cache weekly signal tables so repeated backtests can reuse them."""
+    dates = prices.index.to_list()
+    if len(dates) <= formation_window:
+        raise ValueError("Not enough price observations for the requested formation window.")
+
+    signal_history: dict[pd.Timestamp, pd.DataFrame] = {}
+    for current_date in dates[formation_window - 1 : -1]:
+        signal_history[pd.Timestamp(current_date)] = scan_pairs_on_date(
+            prices=prices,
+            mapping=mapping,
+            as_of_date=current_date,
+            formation_window=formation_window,
+            adf_threshold=adf_threshold,
+            sector_column=sector_column,
+        )
+    return signal_history
+
+
 def select_pairs(
     signals: pd.DataFrame,
     strategy: str,
@@ -278,6 +323,72 @@ def compute_performance_metrics(
     }
 
 
+def build_nav_series(
+    weekly_returns: pd.Series,
+    initial_nav: float = 1.0,
+) -> pd.Series:
+    """Convert weekly returns into a NAV series."""
+    clean = weekly_returns.dropna().astype(float)
+    nav = initial_nav * (1.0 + clean).cumprod()
+    nav.name = "nav"
+    return nav
+
+
+def build_drawdown_series(
+    weekly_returns: pd.Series,
+    initial_nav: float = 1.0,
+) -> pd.Series:
+    """Compute the running drawdown series from weekly returns."""
+    nav = build_nav_series(weekly_returns, initial_nav=initial_nav)
+    running_peak = nav.cummax()
+    drawdown = nav / running_peak - 1.0
+    drawdown.name = "drawdown"
+    return drawdown
+
+
+def summarize_backtest(
+    result: dict[str, Any],
+    strategy_label: str | None = None,
+    universe_label: str | None = None,
+    cost_label: str | None = None,
+) -> pd.Series:
+    """Build a compact summary row for reporting and robustness tables."""
+    portfolio = result["portfolio"].copy()
+    metrics = dict(result["metrics"])
+
+    if portfolio.empty:
+        avg_active_pairs = np.nan
+        avg_opened_pairs = np.nan
+        avg_closed_pairs = np.nan
+        mean_turnover_rate = np.nan
+        final_nav = np.nan
+    else:
+        avg_active_pairs = float(portfolio["active_pairs"].mean())
+        avg_opened_pairs = float(portfolio["opened_pairs"].mean())
+        avg_closed_pairs = float(portfolio["closed_pairs"].mean())
+        turnover_denominator = portfolio["active_pairs"].replace(0, np.nan)
+        mean_turnover_rate = float(
+            ((portfolio["opened_pairs"] + portfolio["closed_pairs"]) / turnover_denominator)
+            .replace([np.inf, -np.inf], np.nan)
+            .fillna(0.0)
+            .mean()
+        )
+        final_nav = float(build_nav_series(portfolio["net_return"]).iloc[-1])
+
+    summary = {
+        "strategy": strategy_label,
+        "universe": universe_label,
+        "costs": cost_label,
+        **metrics,
+        "final_nav": final_nav,
+        "avg_active_pairs": avg_active_pairs,
+        "avg_opened_pairs": avg_opened_pairs,
+        "avg_closed_pairs": avg_closed_pairs,
+        "mean_turnover_rate": mean_turnover_rate,
+    }
+    return pd.Series(summary)
+
+
 def backtest_pairs_strategy(
     prices: pd.DataFrame,
     mapping: pd.DataFrame,
@@ -286,6 +397,7 @@ def backtest_pairs_strategy(
     asr_threshold: float,
     config: BacktestConfig | None = None,
     sector_column: str = "gics_level_2",
+    signal_history: dict[pd.Timestamp, pd.DataFrame] | None = None,
 ) -> dict[str, Any]:
     """
     Run a transparent weekly backtest with a buffer-style replacement rule.
@@ -308,14 +420,17 @@ def backtest_pairs_strategy(
     trading_dates = dates[cfg.formation_window - 1 : -1]
 
     for current_date, next_date in zip(trading_dates, trading_dates[1:]):
-        signals = scan_pairs_on_date(
-            prices=prices,
-            mapping=mapping,
-            as_of_date=current_date,
-            formation_window=cfg.formation_window,
-            adf_threshold=adf_threshold,
-            sector_column=sector_column,
-        )
+        if signal_history is None:
+            signals = scan_pairs_on_date(
+                prices=prices,
+                mapping=mapping,
+                as_of_date=current_date,
+                formation_window=cfg.formation_window,
+                adf_threshold=adf_threshold,
+                sector_column=sector_column,
+            )
+        else:
+            signals = signal_history.get(pd.Timestamp(current_date), pd.DataFrame())
         signal_lookup = {
             row.pair_id: row._asdict() if hasattr(row, "_asdict") else row
             for row in signals.itertuples(index=False)

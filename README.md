@@ -21,3 +21,14 @@ Fichiers générés dans `data/`:
 - `sp100_history_coverage.csv`
 - `risk_free_irx_weekly.csv`
 - `dataset_metadata.json`
+
+Notebooks du mémoire:
+- `notebooks/01_analyse_donnees.ipynb`
+- `notebooks/02_construction_signaux_cointegration.ipynb`
+- `notebooks/03_reproduction_strategie_sequentielle.ipynb`
+- `notebooks/04_reproduction_power_statistic.ipynb`
+- `notebooks/05_extension_archm.ipynb`
+- `notebooks/06_robustesse_reproduction.ipynb`
+
+Note méthodologique:
+- `docs/ameliorations_reproduction.md`
