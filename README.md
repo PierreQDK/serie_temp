@@ -29,6 +29,7 @@ Notebooks du mémoire:
 - `notebooks/04_reproduction_power_statistic.ipynb`
 - `notebooks/05_extension_archm.ipynb`
 - `notebooks/06_robustesse_reproduction.ipynb`
+- `notebooks/07_extension_ml_ranking.ipynb`
 
 Modes de backtest:
 - `weekly_rebalance`: mode par défaut, reconstruit chaque semaine le portefeuille top-N, au plus proche du protocole décrit dans le mémoire;
@@ -40,3 +41,7 @@ Les métriques peuvent intégrer le taux sans risque hebdomadaire `^IRX` via les
 Notes méthodologiques:
 - `docs/ameliorations_reproduction.md`
 - `docs/discussion_ecarts_papier.md`
+
+Extension ML:
+- le notebook `07_extension_ml_ranking.ipynb` compare les baselines `sequential` et
+  `power_stat` à un score ridge appris en walk-forward, sans fuite d'information.

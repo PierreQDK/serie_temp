@@ -86,3 +86,23 @@ La lecture la plus robuste est la suivante :
 Ce résultat reste exploitable : il montre que la hiérarchie économique proposée par Law,
 Li et Yu peut être partiellement retrouvée, tout en soulignant que la stratégie est très
 sensible au protocole empirique.
+
+## Extension ML ranking
+
+L'extension `07_extension_ml_ranking.ipynb` formalise une innovation technique simple :
+la power statistic est traitée comme une règle de classement paramétrique, puis comparée
+à un score appris.
+
+Le modèle retenu est volontairement sobre :
+
+- régression ridge standardisée ;
+- entraînement walk-forward uniquement sur les dates passées ;
+- même univers éligible que la baseline (`ADF <= seuil`, `ASR >= seuil`) ;
+- sélection top-N par rendement hebdomadaire prédit.
+
+Cette extension est pertinente pour le mémoire si elle est présentée comme un test
+méthodologique, pas comme une promesse de surperformance. Elle permet de poser la
+question suivante :
+
+> Une règle supervisée de classement des paires améliore-t-elle la power statistic, ou bien
+> le bruit des rendements hebdomadaires rend-il la règle paramétrique difficile à battre ?

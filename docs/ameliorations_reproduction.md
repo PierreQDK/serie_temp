@@ -28,6 +28,10 @@ Ce document explique les améliorations ajoutées après la première série de 
 5. Une note de discussion dédiée :
    [discussion_ecarts_papier.md](discussion_ecarts_papier.md)
 
+6. Une extension ML ranking :
+   [07_extension_ml_ranking.ipynb](../notebooks/07_extension_ml_ranking.ipynb), qui
+   compare la `power_stat` à un score ridge appris en walk-forward.
+
 ## Pourquoi ces ajouts sont pertinents
 
 La première reproduction permettait déjà de :
