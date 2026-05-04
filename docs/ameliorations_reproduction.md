@@ -5,15 +5,28 @@ Ce document explique les améliorations ajoutées après la première série de 
 ## Ce qui a été ajouté
 
 1. Un notebook de robustesse :
-   [06_robustesse_reproduction.ipynb](/Users/pierrequintindekercadio/Documents/serie_temp/serie_temp/notebooks/06_robustesse_reproduction.ipynb)
+   [06_robustesse_reproduction.ipynb](../notebooks/06_robustesse_reproduction.ipynb)
 
 2. Des fonctions utilitaires dans
-   [src/pairs_trading.py](/Users/pierrequintindekercadio/Documents/serie_temp/serie_temp/src/pairs_trading.py)
+   [src/pairs_trading.py](../src/pairs_trading.py)
    pour :
    - sélectionner proprement l'univers `current` ou `full_history` ;
    - construire les séries de `NAV` et de `drawdown` ;
    - résumer un backtest avec des métriques de performance et d'activité ;
    - mesurer le turnover moyen.
+
+3. Une couche de clarification du moteur de backtest :
+   - `weekly_rebalance` reconstruit chaque semaine le portefeuille top-N, conformément
+     au protocole décrit dans le mémoire ;
+   - `buffer_replacement` conserve les positions jusqu'à convergence du résidu ou rupture
+     du filtre ADF, et sert de variante de robustesse ;
+   - la dernière semaine de rendement est maintenant incluse dans les backtests.
+
+4. Des métriques en excès de taux sans risque, lorsque la série `^IRX` est transmise au
+   moteur de backtest.
+
+5. Une note de discussion dédiée :
+   [discussion_ecarts_papier.md](discussion_ecarts_papier.md)
 
 ## Pourquoi ces ajouts sont pertinents
 
@@ -27,6 +40,8 @@ Mais elle laissait trois questions méthodologiques ouvertes :
 1. Les mauvaises performances viennent-elles de la méthode, ou du choix d'univers ?
 2. Les coûts de transaction détruisent-ils une partie importante de la stratégie ?
 3. Les résultats négatifs sont-ils associés à un drawdown élevé et à un turnover excessif ?
+4. Les écarts au papier viennent-ils d'une règle de portefeuille différente de celle
+   décrite dans le protocole ?
 
 Le notebook `06` a été conçu pour répondre à ces trois questions sans toucher à la logique des notebooks existants.
 
@@ -36,6 +51,11 @@ Le notebook compare, à paramètres constants (`ADF = -2.0`, `ASR = 2.0`) :
 - deux univers : `current` et `full_history` ;
 - deux niveaux de coûts : `0 bps` et `15 bps` ;
 - deux stratégies : `sequential` et `power_stat`.
+
+Le moteur peut maintenant ajouter un axe méthodologique supplémentaire :
+- `weekly_rebalance` pour la version la plus proche du papier ;
+- `buffer_replacement` pour la variante qui limite le turnover en conservant les paires
+  jusqu'à leur sortie économique.
 
 Cette structure permet de distinguer :
 - l'effet de la méthode de sélection ;

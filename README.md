@@ -30,5 +30,13 @@ Notebooks du mémoire:
 - `notebooks/05_extension_archm.ipynb`
 - `notebooks/06_robustesse_reproduction.ipynb`
 
-Note méthodologique:
+Modes de backtest:
+- `weekly_rebalance`: mode par défaut, reconstruit chaque semaine le portefeuille top-N, au plus proche du protocole décrit dans le mémoire;
+- `buffer_replacement`: conserve les paires ouvertes jusqu'à convergence du résidu ou perte du filtre ADF, utile comme variante de robustesse.
+
+Les métriques peuvent intégrer le taux sans risque hebdomadaire `^IRX` via les colonnes
+`annualized_excess_return`, `annualized_excess_volatility` et `annualized_excess_sharpe`.
+
+Notes méthodologiques:
 - `docs/ameliorations_reproduction.md`
+- `docs/discussion_ecarts_papier.md`

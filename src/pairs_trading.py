@@ -19,6 +19,7 @@ class BacktestConfig:
     top_n: int = 20
     transaction_cost_bps: float = 15.0
     weekly_periods_per_year: int = 52
+    portfolio_mode: str = "weekly_rebalance"
 
 
 def load_project_data(data_dir: str | Path = DEFAULT_DATA_DIR) -> dict[str, pd.DataFrame]:
@@ -280,9 +281,33 @@ def pair_return_from_signal(
     return float((left_position * left_return + right_position * right_return) / gross_exposure)
 
 
+def _coerce_risk_free_series(risk_free_rates: pd.Series | pd.DataFrame | None) -> pd.Series | None:
+    if risk_free_rates is None:
+        return None
+
+    if isinstance(risk_free_rates, pd.DataFrame):
+        if "irx_weekly_simple_rate_approx" in risk_free_rates.columns:
+            series = risk_free_rates["irx_weekly_simple_rate_approx"]
+        elif risk_free_rates.shape[1] == 1:
+            series = risk_free_rates.iloc[:, 0]
+        else:
+            raise ValueError(
+                "risk_free_rates DataFrame must contain 'irx_weekly_simple_rate_approx' "
+                "or a single column."
+            )
+    else:
+        series = risk_free_rates
+
+    output = series.copy()
+    output.index = pd.to_datetime(output.index)
+    output.name = "risk_free_rate"
+    return output.sort_index().astype(float)
+
+
 def compute_performance_metrics(
     weekly_returns: pd.Series,
     weekly_periods_per_year: int = 52,
+    risk_free_rates: pd.Series | pd.DataFrame | None = None,
 ) -> dict[str, float]:
     """Compute standard performance metrics used in the paper."""
     clean = weekly_returns.dropna()
@@ -294,6 +319,11 @@ def compute_performance_metrics(
             "max_drawdown": np.nan,
             "calmar_ratio": np.nan,
             "cumulative_return": np.nan,
+            "annualized_excess_return": np.nan,
+            "annualized_excess_volatility": np.nan,
+            "annualized_excess_sharpe": np.nan,
+            "average_weekly_risk_free": np.nan,
+            "risk_free_observations": 0.0,
         }
 
     nav = (1.0 + clean).cumprod()
@@ -313,6 +343,36 @@ def compute_performance_metrics(
     else:
         calmar_ratio = np.nan
 
+    risk_free = _coerce_risk_free_series(risk_free_rates)
+    if risk_free is None:
+        annualized_excess_return = np.nan
+        annualized_excess_volatility = np.nan
+        annualized_excess_sharpe = np.nan
+        average_weekly_risk_free = np.nan
+        risk_free_observations = 0.0
+    else:
+        aligned_risk_free = risk_free.reindex(clean.index).ffill()
+        excess_returns = (clean - aligned_risk_free).dropna()
+        risk_free_observations = float(len(excess_returns))
+        average_weekly_risk_free = float(aligned_risk_free.loc[excess_returns.index].mean())
+
+        if excess_returns.empty or (1.0 + excess_returns).min() <= 0:
+            annualized_excess_return = np.nan
+            annualized_excess_volatility = np.nan
+            annualized_excess_sharpe = np.nan
+        else:
+            excess_nav = (1.0 + excess_returns).cumprod()
+            annualized_excess_return = float(
+                excess_nav.iloc[-1] ** (weekly_periods_per_year / len(excess_returns)) - 1.0
+            )
+            annualized_excess_volatility = float(
+                excess_returns.std(ddof=1) * sqrt(weekly_periods_per_year)
+            )
+            if annualized_excess_volatility > 0:
+                annualized_excess_sharpe = annualized_excess_return / annualized_excess_volatility
+            else:
+                annualized_excess_sharpe = np.nan
+
     return {
         "annualized_return": annualized_return,
         "annualized_volatility": annualized_volatility,
@@ -320,6 +380,11 @@ def compute_performance_metrics(
         "max_drawdown": max_drawdown,
         "calmar_ratio": float(calmar_ratio),
         "cumulative_return": float(nav.iloc[-1] - 1.0),
+        "annualized_excess_return": float(annualized_excess_return),
+        "annualized_excess_volatility": float(annualized_excess_volatility),
+        "annualized_excess_sharpe": float(annualized_excess_sharpe),
+        "average_weekly_risk_free": average_weekly_risk_free,
+        "risk_free_observations": risk_free_observations,
     }
 
 
@@ -379,6 +444,7 @@ def summarize_backtest(
         "strategy": strategy_label,
         "universe": universe_label,
         "costs": cost_label,
+        "portfolio_mode": getattr(result.get("config"), "portfolio_mode", None),
         **metrics,
         "final_nav": final_nav,
         "avg_active_pairs": avg_active_pairs,
@@ -398,15 +464,22 @@ def backtest_pairs_strategy(
     config: BacktestConfig | None = None,
     sector_column: str = "gics_level_2",
     signal_history: dict[pd.Timestamp, pd.DataFrame] | None = None,
+    risk_free_rates: pd.Series | pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     """
-    Run a transparent weekly backtest with a buffer-style replacement rule.
+    Run a transparent weekly pairs-trading backtest.
 
-    Existing pairs are kept until their residual crosses zero (full reversion)
-    or they fail the ADF filter. New pairs are filled from the current ranking
-    until the target portfolio size is reached.
+    `portfolio_mode="buffer_replacement"` keeps existing pairs until their
+    residual crosses zero or they fail the ADF filter. `portfolio_mode=
+    "weekly_rebalance"` rebuilds the portfolio from the weekly top-N ranking,
+    which is the closest implementation of the protocol described in the memo.
     """
     cfg = config or BacktestConfig()
+    portfolio_mode = cfg.portfolio_mode.lower()
+    allowed_modes = {"buffer_replacement", "weekly_rebalance"}
+    if portfolio_mode not in allowed_modes:
+        raise ValueError(f"portfolio_mode must be one of {sorted(allowed_modes)}.")
+
     dates = prices.index.to_list()
     if len(dates) <= cfg.formation_window:
         raise ValueError("Not enough price observations for the requested formation window.")
@@ -417,9 +490,10 @@ def backtest_pairs_strategy(
     holdings_rows: list[dict[str, Any]] = []
     transaction_cost = cfg.transaction_cost_bps / 10_000.0
 
-    trading_dates = dates[cfg.formation_window - 1 : -1]
+    current_dates = dates[cfg.formation_window - 1 : -1]
+    next_dates = dates[cfg.formation_window :]
 
-    for current_date, next_date in zip(trading_dates, trading_dates[1:]):
+    for current_date, next_date in zip(current_dates, next_dates):
         if signal_history is None:
             signals = scan_pairs_on_date(
                 prices=prices,
@@ -436,52 +510,80 @@ def backtest_pairs_strategy(
             for row in signals.itertuples(index=False)
         }
 
-        closed_pairs = 0
-        kept_pairs: dict[str, dict[str, Any]] = {}
-        for pair_id, state in active_pairs.items():
-            current_signal = signal_lookup.get(pair_id)
-            if current_signal is None:
-                closed_pairs += 1
-                continue
-
-            residual_sign = np.sign(float(current_signal["residual_last"]))
-            reversion_complete = residual_sign == 0 or residual_sign != state["entry_residual_sign"]
-            still_cointegrated = float(current_signal["adf_stat"]) <= adf_threshold
-
-            if reversion_complete or not still_cointegrated:
-                closed_pairs += 1
-                continue
-
-            kept_pairs[pair_id] = {
-                "entry_residual_sign": state["entry_residual_sign"],
-                "signal": current_signal,
-            }
-
-        active_pairs = kept_pairs
         selected = select_pairs(
             signals=signals,
             strategy=strategy,
             adf_threshold=adf_threshold,
             asr_threshold=asr_threshold,
-            top_n=cfg.top_n * 3,
+            top_n=cfg.top_n if portfolio_mode == "weekly_rebalance" else cfg.top_n * 3,
         )
 
-        opened_pairs = 0
-        for row in selected.itertuples(index=False):
-            if len(active_pairs) >= cfg.top_n:
-                break
-            if row.pair_id in active_pairs:
-                continue
+        if portfolio_mode == "weekly_rebalance":
+            previous_pair_ids = set(active_pairs)
+            selected_pair_ids = set(selected["pair_id"].tolist()) if not selected.empty else set()
+            selected_states: dict[str, dict[str, Any]] = {}
+            sign_flips = 0
 
-            entry_sign = int(np.sign(row.residual_last))
-            if entry_sign == 0:
-                entry_sign = 1
+            for row in selected.itertuples(index=False):
+                entry_sign = int(np.sign(row.residual_last))
+                if entry_sign == 0:
+                    entry_sign = 1
 
-            active_pairs[row.pair_id] = {
-                "entry_residual_sign": entry_sign,
-                "signal": row._asdict(),
-            }
-            opened_pairs += 1
+                if (
+                    row.pair_id in active_pairs
+                    and entry_sign != active_pairs[row.pair_id]["entry_residual_sign"]
+                ):
+                    sign_flips += 1
+
+                selected_states[row.pair_id] = {
+                    "entry_residual_sign": entry_sign,
+                    "signal": row._asdict(),
+                }
+
+            closed_pairs = len(previous_pair_ids - selected_pair_ids) + sign_flips
+            opened_pairs = len(selected_pair_ids - previous_pair_ids) + sign_flips
+            active_pairs = selected_states
+        else:
+            closed_pairs = 0
+            kept_pairs: dict[str, dict[str, Any]] = {}
+            for pair_id, state in active_pairs.items():
+                current_signal = signal_lookup.get(pair_id)
+                if current_signal is None:
+                    closed_pairs += 1
+                    continue
+
+                residual_sign = np.sign(float(current_signal["residual_last"]))
+                reversion_complete = (
+                    residual_sign == 0 or residual_sign != state["entry_residual_sign"]
+                )
+                still_cointegrated = float(current_signal["adf_stat"]) <= adf_threshold
+
+                if reversion_complete or not still_cointegrated:
+                    closed_pairs += 1
+                    continue
+
+                kept_pairs[pair_id] = {
+                    "entry_residual_sign": state["entry_residual_sign"],
+                    "signal": current_signal,
+                }
+
+            active_pairs = kept_pairs
+            opened_pairs = 0
+            for row in selected.itertuples(index=False):
+                if len(active_pairs) >= cfg.top_n:
+                    break
+                if row.pair_id in active_pairs:
+                    continue
+
+                entry_sign = int(np.sign(row.residual_last))
+                if entry_sign == 0:
+                    entry_sign = 1
+
+                active_pairs[row.pair_id] = {
+                    "entry_residual_sign": entry_sign,
+                    "signal": row._asdict(),
+                }
+                opened_pairs += 1
 
         current_prices = prices.loc[current_date]
         next_prices = prices.loc[next_date]
@@ -518,6 +620,7 @@ def backtest_pairs_strategy(
                 "strategy": strategy,
                 "adf_threshold": adf_threshold,
                 "asr_threshold": asr_threshold,
+                "portfolio_mode": portfolio_mode,
             }
         )
 
@@ -540,7 +643,11 @@ def backtest_pairs_strategy(
     portfolio = pd.DataFrame(portfolio_rows).set_index("date")
     holdings = pd.DataFrame(holdings_rows)
     returns = portfolio["net_return"] if not portfolio.empty else pd.Series(dtype=float)
-    metrics = compute_performance_metrics(returns, weekly_periods_per_year=cfg.weekly_periods_per_year)
+    metrics = compute_performance_metrics(
+        returns,
+        weekly_periods_per_year=cfg.weekly_periods_per_year,
+        risk_free_rates=risk_free_rates,
+    )
 
     return {
         "portfolio": portfolio,
@@ -559,10 +666,20 @@ def run_parameter_grid(
     asr_thresholds: list[float],
     config: BacktestConfig | None = None,
     sector_column: str = "gics_level_2",
+    risk_free_rates: pd.Series | pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Evaluate the strategy over the threshold grid used in the paper."""
+    cfg = config or BacktestConfig()
+    signal_cache: dict[float, dict[pd.Timestamp, pd.DataFrame]] = {}
     rows: list[dict[str, Any]] = []
     for adf_threshold in adf_thresholds:
+        signal_cache[adf_threshold] = precompute_signal_history(
+            prices=prices,
+            mapping=mapping,
+            formation_window=cfg.formation_window,
+            adf_threshold=adf_threshold,
+            sector_column=sector_column,
+        )
         for asr_threshold in asr_thresholds:
             result = backtest_pairs_strategy(
                 prices=prices,
@@ -570,11 +687,14 @@ def run_parameter_grid(
                 strategy=strategy,
                 adf_threshold=adf_threshold,
                 asr_threshold=asr_threshold,
-                config=config,
+                config=cfg,
                 sector_column=sector_column,
+                signal_history=signal_cache[adf_threshold],
+                risk_free_rates=risk_free_rates,
             )
             row = {
                 "strategy": strategy,
+                "portfolio_mode": cfg.portfolio_mode,
                 "adf_threshold": adf_threshold,
                 "asr_threshold": asr_threshold,
                 **result["metrics"],
