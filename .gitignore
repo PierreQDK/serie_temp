@@ -3,4 +3,4 @@ __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 .DS_Store
-
+artifacts/07_ml_training_panel.csv
